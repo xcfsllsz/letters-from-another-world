@@ -1,0 +1,914 @@
+{
+  "$defs": {
+    "BoolField": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "bool",
+          "title": "Type",
+          "type": "string"
+        },
+        "init": {
+          "title": "Init",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "init"
+      ],
+      "title": "BoolField",
+      "type": "object"
+    },
+    "CharacterInit": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "identity": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Identity",
+          "type": "string"
+        },
+        "backstory": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Backstory",
+          "type": "string"
+        },
+        "persona": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Persona",
+          "type": "string"
+        },
+        "goal": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Goal",
+          "type": "string"
+        },
+        "relationship_to_user": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Relationship To User",
+          "type": "string"
+        },
+        "appearance_anchor": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Appearance Anchor",
+          "type": "string"
+        },
+        "use_official_kanshan_assets": {
+          "title": "Use Official Kanshan Assets",
+          "type": "boolean"
+        },
+        "initial_location_id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Initial Location Id",
+          "type": "string"
+        },
+        "initial_inventory": {
+          "maxProperties": 32,
+          "patternProperties": {
+            "^[a-z][a-z0-9_]{0,63}$": {
+              "maximum": 1000000,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "title": "Initial Inventory",
+          "type": "object"
+        }
+      },
+      "required": [
+        "name",
+        "identity",
+        "backstory",
+        "persona",
+        "goal",
+        "relationship_to_user",
+        "appearance_anchor",
+        "use_official_kanshan_assets",
+        "initial_location_id",
+        "initial_inventory"
+      ],
+      "title": "CharacterInit",
+      "type": "object"
+    },
+    "Condition": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Field",
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            ">=",
+            "<=",
+            "==",
+            "in"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "maximum": 1000000,
+              "minimum": -1000000,
+              "type": "integer"
+            },
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "maximum": 1000000,
+                    "minimum": -1000000,
+                    "type": "integer"
+                  },
+                  {
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "boolean"
+                  }
+                ]
+              },
+              "maxItems": 32,
+              "minItems": 1,
+              "type": "array"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "field",
+        "op",
+        "value"
+      ],
+      "title": "Condition",
+      "type": "object"
+    },
+    "DynamicAction": {
+      "additionalProperties": false,
+      "properties": {
+        "action_id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Action Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "location_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Location Id"
+        },
+        "conditions": {
+          "items": {
+            "$ref": "#/$defs/Condition"
+          },
+          "maxItems": 8,
+          "title": "Conditions",
+          "type": "array"
+        },
+        "success_probability": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Success Probability",
+          "type": "number"
+        },
+        "on_success": {
+          "items": {
+            "$ref": "#/$defs/Effect"
+          },
+          "maxItems": 8,
+          "title": "On Success",
+          "type": "array"
+        },
+        "on_failure": {
+          "items": {
+            "$ref": "#/$defs/Effect"
+          },
+          "maxItems": 8,
+          "title": "On Failure",
+          "type": "array"
+        },
+        "is_milestone": {
+          "title": "Is Milestone",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action_id",
+        "name",
+        "location_id",
+        "conditions",
+        "success_probability",
+        "on_success",
+        "on_failure",
+        "is_milestone"
+      ],
+      "title": "DynamicAction",
+      "type": "object"
+    },
+    "Effect": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Field",
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            "delta",
+            "set"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "maximum": 1000000,
+              "minimum": -1000000,
+              "type": "integer"
+            },
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "field",
+        "op",
+        "value"
+      ],
+      "title": "Effect",
+      "type": "object"
+    },
+    "EndingRule": {
+      "additionalProperties": false,
+      "properties": {
+        "ending_id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Ending Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "success",
+            "failure"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "conditions": {
+          "items": {
+            "$ref": "#/$defs/Condition"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "title": "Conditions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "ending_id",
+        "name",
+        "kind",
+        "conditions"
+      ],
+      "title": "EndingRule",
+      "type": "object"
+    },
+    "EnumField": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "enum",
+          "title": "Type",
+          "type": "string"
+        },
+        "values": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 32,
+          "minItems": 1,
+          "title": "Values",
+          "type": "array"
+        },
+        "init": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Init",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "values",
+        "init"
+      ],
+      "title": "EnumField",
+      "type": "object"
+    },
+    "InitialTime": {
+      "additionalProperties": false,
+      "properties": {
+        "day": {
+          "default": 1,
+          "maximum": 1000000,
+          "minimum": 1,
+          "title": "Day",
+          "type": "integer"
+        },
+        "hour": {
+          "default": 8,
+          "maximum": 23,
+          "minimum": 0,
+          "title": "Hour",
+          "type": "integer"
+        }
+      },
+      "title": "InitialTime",
+      "type": "object"
+    },
+    "IntField": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "int",
+          "title": "Type",
+          "type": "string"
+        },
+        "min": {
+          "maximum": 1000000,
+          "minimum": -1000000,
+          "title": "Min",
+          "type": "integer"
+        },
+        "max": {
+          "maximum": 1000000,
+          "minimum": -1000000,
+          "title": "Max",
+          "type": "integer"
+        },
+        "init": {
+          "maximum": 1000000,
+          "minimum": -1000000,
+          "title": "Init",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "min",
+        "max",
+        "init"
+      ],
+      "title": "IntField",
+      "type": "object"
+    },
+    "Item": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "base_price": {
+          "maximum": 1000000,
+          "minimum": 0,
+          "title": "Base Price",
+          "type": "integer"
+        },
+        "sellable": {
+          "title": "Sellable",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "base_price",
+        "sellable"
+      ],
+      "title": "Item",
+      "type": "object"
+    },
+    "Job": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "location_id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Location Id",
+          "type": "string"
+        },
+        "vitality_cost": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Vitality Cost",
+          "type": "integer"
+        },
+        "reward_field": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Reward Field",
+          "type": "string"
+        },
+        "reward_amount": {
+          "maximum": 1000000,
+          "minimum": 0,
+          "title": "Reward Amount",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "location_id",
+        "vitality_cost",
+        "reward_field",
+        "reward_amount"
+      ],
+      "title": "Job",
+      "type": "object"
+    },
+    "Location": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "connected_to": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "type": "string"
+          },
+          "maxItems": 16,
+          "title": "Connected To",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "connected_to"
+      ],
+      "title": "Location",
+      "type": "object"
+    },
+    "NPC": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "role": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Role",
+          "type": "string"
+        },
+        "location_id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Location Id",
+          "type": "string"
+        },
+        "init_affinity": {
+          "maximum": 100,
+          "minimum": -100,
+          "title": "Init Affinity",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "role",
+        "location_id",
+        "init_affinity"
+      ],
+      "title": "NPC",
+      "type": "object"
+    },
+    "Shop": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "location_id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Location Id",
+          "type": "string"
+        },
+        "inventory": {
+          "maxProperties": 32,
+          "patternProperties": {
+            "^[a-z][a-z0-9_]{0,63}$": {
+              "$ref": "#/$defs/ShopItem"
+            }
+          },
+          "title": "Inventory",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "location_id",
+        "inventory"
+      ],
+      "title": "Shop",
+      "type": "object"
+    },
+    "ShopItem": {
+      "additionalProperties": false,
+      "properties": {
+        "price": {
+          "maximum": 1000000,
+          "minimum": 0,
+          "title": "Price",
+          "type": "integer"
+        },
+        "stock": {
+          "maximum": 1000000,
+          "minimum": 0,
+          "title": "Stock",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "price",
+        "stock"
+      ],
+      "title": "ShopItem",
+      "type": "object"
+    },
+    "WorldEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "trigger": {
+          "enum": [
+            "on_enter_location",
+            "on_tick"
+          ],
+          "title": "Trigger",
+          "type": "string"
+        },
+        "location_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Location Id"
+        },
+        "conditions": {
+          "items": {
+            "$ref": "#/$defs/Condition"
+          },
+          "maxItems": 8,
+          "title": "Conditions",
+          "type": "array"
+        },
+        "probability": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Probability",
+          "type": "number"
+        },
+        "once": {
+          "title": "Once",
+          "type": "boolean"
+        },
+        "effects": {
+          "items": {
+            "$ref": "#/$defs/Effect"
+          },
+          "maxItems": 8,
+          "title": "Effects",
+          "type": "array"
+        },
+        "is_milestone": {
+          "title": "Is Milestone",
+          "type": "boolean"
+        },
+        "ask_user": {
+          "title": "Ask User",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "event_id",
+        "name",
+        "trigger",
+        "location_id",
+        "conditions",
+        "probability",
+        "once",
+        "effects",
+        "is_milestone",
+        "ask_user"
+      ],
+      "title": "WorldEvent",
+      "type": "object"
+    },
+    "WorldMeta": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "theme": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Theme",
+          "type": "string"
+        },
+        "world_summary": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "World Summary",
+          "type": "string"
+        },
+        "currency_field": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Currency Field",
+          "type": "string"
+        },
+        "currency_name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Currency Name",
+          "type": "string"
+        },
+        "vitality_name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Vitality Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "theme",
+        "world_summary",
+        "currency_field",
+        "currency_name",
+        "vitality_name"
+      ],
+      "title": "WorldMeta",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "world_meta": {
+      "$ref": "#/$defs/WorldMeta"
+    },
+    "character_init": {
+      "$ref": "#/$defs/CharacterInit"
+    },
+    "initial_time": {
+      "$ref": "#/$defs/InitialTime"
+    },
+    "state_schema": {
+      "maxProperties": 32,
+      "minProperties": 3,
+      "patternProperties": {
+        "^[a-z][a-z0-9_]{0,63}$": {
+          "discriminator": {
+            "mapping": {
+              "bool": "#/$defs/BoolField",
+              "enum": "#/$defs/EnumField",
+              "int": "#/$defs/IntField"
+            },
+            "propertyName": "type"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/IntField"
+            },
+            {
+              "$ref": "#/$defs/EnumField"
+            },
+            {
+              "$ref": "#/$defs/BoolField"
+            }
+          ]
+        }
+      },
+      "title": "State Schema",
+      "type": "object"
+    },
+    "locations": {
+      "items": {
+        "$ref": "#/$defs/Location"
+      },
+      "maxItems": 16,
+      "minItems": 1,
+      "title": "Locations",
+      "type": "array"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/Item"
+      },
+      "maxItems": 32,
+      "title": "Items",
+      "type": "array"
+    },
+    "shops": {
+      "items": {
+        "$ref": "#/$defs/Shop"
+      },
+      "maxItems": 16,
+      "title": "Shops",
+      "type": "array"
+    },
+    "jobs": {
+      "items": {
+        "$ref": "#/$defs/Job"
+      },
+      "maxItems": 16,
+      "title": "Jobs",
+      "type": "array"
+    },
+    "npcs": {
+      "items": {
+        "$ref": "#/$defs/NPC"
+      },
+      "maxItems": 16,
+      "title": "Npcs",
+      "type": "array"
+    },
+    "dynamic_actions": {
+      "items": {
+        "$ref": "#/$defs/DynamicAction"
+      },
+      "maxItems": 32,
+      "title": "Dynamic Actions",
+      "type": "array"
+    },
+    "world_events": {
+      "items": {
+        "$ref": "#/$defs/WorldEvent"
+      },
+      "maxItems": 16,
+      "title": "World Events",
+      "type": "array"
+    },
+    "tick_effects": {
+      "items": {
+        "$ref": "#/$defs/Effect"
+      },
+      "maxItems": 8,
+      "title": "Tick Effects",
+      "type": "array"
+    },
+    "ending_rules": {
+      "items": {
+        "$ref": "#/$defs/EndingRule"
+      },
+      "maxItems": 8,
+      "title": "Ending Rules",
+      "type": "array"
+    },
+    "chapter_step_budget": {
+      "default": 20,
+      "maximum": 20,
+      "minimum": 1,
+      "title": "Chapter Step Budget",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "world_meta",
+    "character_init",
+    "state_schema",
+    "locations",
+    "items",
+    "shops",
+    "jobs",
+    "npcs",
+    "dynamic_actions",
+    "ending_rules"
+  ],
+  "title": "WorldConfig",
+  "type": "object"
+}

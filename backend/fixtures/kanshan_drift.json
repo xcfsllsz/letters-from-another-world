@@ -1,0 +1,108 @@
+{
+  "schema_version": "1.1",
+  "world_meta": {
+    "name": "知乎脑洞边境·极北小镇",
+    "theme": "kanshan_drift",
+    "world_summary": "刘看山意外漂流至异界，需要寻找线索、考据并修复传送门回家。",
+    "currency_field": "knowledge_coin",
+    "currency_name": "冷知识币",
+    "vitality_name": "精力值"
+  },
+  "character_init": {
+    "name": "刘看山",
+    "identity": "意外来到异界的北极狐旅行者",
+    "backstory": "追着一个奇怪的问题穿过传送门，只带着一本旧笔记。",
+    "persona": "好奇、善良、爱刨根问底、有点倔强",
+    "goal": "修好传送门回家，同时记录沿途见闻",
+    "relationship_to_user": "收到异界信号的现实好友，平等交流、互相牵挂",
+    "appearance_anchor": "official Liu Kanshan mascot, consistent with supplied official reference views",
+    "use_official_kanshan_assets": true,
+    "initial_location_id": "village",
+    "initial_inventory": {"notebook": 1, "portal_core": 0}
+  },
+  "initial_time": {"day": 1, "hour": 8},
+  "state_schema": {
+    "stage": {"type": "enum", "values": ["漂流者", "归乡者"], "init": "漂流者"},
+    "knowledge_coin": {"type": "int", "min": 0, "max": 9999, "init": 8},
+    "research_score": {"type": "int", "min": 0, "max": 100, "init": 15},
+    "portal_charge": {"type": "int", "min": 0, "max": 100, "init": 0},
+    "clue_found": {"type": "bool", "init": false},
+    "vitality": {"type": "int", "min": 0, "max": 100, "init": 100}
+  },
+  "locations": [
+    {"id": "village", "name": "极北村口", "description": "旅人们在路旁交换故事。", "connected_to": ["market", "library"]},
+    {"id": "market", "name": "盐选集市", "description": "小摊陈列着旧世界遗物。", "connected_to": ["village"]},
+    {"id": "library", "name": "古代图书馆", "description": "关于异界的问题写满墙壁。", "connected_to": ["village", "portal"]},
+    {"id": "portal", "name": "废弃传送门", "description": "石环还留着微弱的光。", "connected_to": ["library"]}
+  ],
+  "items": [
+    {"id": "notebook", "name": "旧笔记本", "base_price": 0, "sellable": false},
+    {"id": "portal_core", "name": "传送门核心遗物", "base_price": 30, "sellable": true}
+  ],
+  "shops": [
+    {"id": "salt_stall", "location_id": "market", "inventory": {"portal_core": {"price": 30, "stock": 2}}}
+  ],
+  "jobs": [
+    {"id": "copy_notes", "name": "替旅人整理见闻", "location_id": "village", "vitality_cost": 10, "reward_field": "knowledge_coin", "reward_amount": 10}
+  ],
+  "npcs": [
+    {"id": "gatekeeper_wang", "name": "守门人老王", "role": "收藏谜题的图书馆门卫", "location_id": "library", "init_affinity": 10},
+    {"id": "merchant_masha", "name": "商队领队玛莎", "role": "收集奇物的旅商", "location_id": "market", "init_affinity": 15}
+  ],
+  "dynamic_actions": [
+    {
+      "action_id": "debate_gatekeeper", "name": "与守门人讨论知乎脑洞", "location_id": "library",
+      "conditions": [{"field": "vitality", "op": ">=", "value": 10}],
+      "success_probability": 0.85,
+      "on_success": [
+        {"field": "research_score", "op": "delta", "value": 25},
+        {"field": "knowledge_coin", "op": "delta", "value": 5},
+        {"field": "vitality", "op": "delta", "value": -10}
+      ],
+      "on_failure": [{"field": "vitality", "op": "delta", "value": -10}],
+      "is_milestone": false
+    },
+    {
+      "action_id": "charge_portal", "name": "为传送门充能", "location_id": "portal",
+      "conditions": [
+        {"field": "clue_found", "op": "==", "value": true},
+        {"field": "research_score", "op": ">=", "value": 20},
+        {"field": "knowledge_coin", "op": ">=", "value": 5},
+        {"field": "vitality", "op": ">=", "value": 10}
+      ],
+      "success_probability": 1,
+      "on_success": [
+        {"field": "research_score", "op": "delta", "value": -20},
+        {"field": "knowledge_coin", "op": "delta", "value": -5},
+        {"field": "portal_charge", "op": "delta", "value": 50},
+        {"field": "vitality", "op": "delta", "value": -10}
+      ],
+      "on_failure": [],
+      "is_milestone": true
+    },
+    {
+      "action_id": "return_home", "name": "穿过传送门回家", "location_id": "portal",
+      "conditions": [{"field": "portal_charge", "op": ">=", "value": 100}, {"field": "stage", "op": "==", "value": "漂流者"}],
+      "success_probability": 1,
+      "on_success": [{"field": "stage", "op": "set", "value": "归乡者"}],
+      "on_failure": [],
+      "is_milestone": true
+    }
+  ],
+  "world_events": [
+    {
+      "event_id": "library_clue", "name": "发现古书中的传送门线索", "trigger": "on_enter_location",
+      "location_id": "library", "conditions": [], "probability": 1, "once": true,
+      "effects": [{"field": "clue_found", "op": "set", "value": true}, {"field": "research_score", "op": "delta", "value": 10}],
+      "is_milestone": true, "ask_user": true
+    }
+  ],
+  "tick_effects": [],
+  "ending_rules": [
+    {"ending_id": "return_success", "name": "终于回家", "kind": "success", "conditions": [
+      {"field": "portal_charge", "op": ">=", "value": 100},
+      {"field": "stage", "op": "==", "value": "归乡者"}
+    ]}
+  ],
+  "chapter_step_budget": 20
+}

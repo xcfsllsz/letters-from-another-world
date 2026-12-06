@@ -1,0 +1,10 @@
+.env
+.venv
+.git
+data
+**/__pycache__
+**/node_modules
+**/.next
+**/.pytest_cache
+docs
+deploy/*.zip

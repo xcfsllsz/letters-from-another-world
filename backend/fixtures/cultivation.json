@@ -1,0 +1,92 @@
+{
+  "schema_version": "1.1",
+  "world_meta": {
+    "name": "青云修仙界",
+    "theme": "cultivation",
+    "world_summary": "外门弟子采药赚灵石、闭关修炼，在有限寿元内尝试筑基。",
+    "currency_field": "spirit_stone",
+    "currency_name": "灵石",
+    "vitality_name": "体力"
+  },
+  "character_init": {
+    "name": "阿青",
+    "identity": "青云宗外门弟子",
+    "backstory": "出身山村，资质平平，独自踏入仙门。",
+    "persona": "独立、谨慎、不甘平凡、重情义",
+    "goal": "完成筑基，探索更广阔的世界",
+    "relationship_to_user": "来自异界、值得信赖但不必事事听从的笔友",
+    "appearance_anchor": "young cultivator, simple teal robe, cloth satchel, black hair tied up",
+    "use_official_kanshan_assets": false,
+    "initial_location_id": "outer_sect",
+    "initial_inventory": {"qi_pill": 0}
+  },
+  "initial_time": {"day": 1, "hour": 8},
+  "state_schema": {
+    "realm": {"type": "enum", "values": ["炼气期", "筑基期"], "init": "炼气期"},
+    "stage": {"type": "enum", "values": ["外门弟子", "筑基修士"], "init": "外门弟子"},
+    "cultivation": {"type": "int", "min": 0, "max": 500, "init": 40},
+    "spirit_stone": {"type": "int", "min": 0, "max": 9999, "init": 12},
+    "lifespan": {"type": "int", "min": 0, "max": 500, "init": 60},
+    "vitality": {"type": "int", "min": 0, "max": 100, "init": 100}
+  },
+  "locations": [
+    {"id": "outer_sect", "name": "外门山脚", "description": "山路旁长着灵草。", "connected_to": ["spirit_market", "cave_abode"]},
+    {"id": "spirit_market", "name": "坊市", "description": "修士交换丹药与见闻。", "connected_to": ["outer_sect"]},
+    {"id": "cave_abode", "name": "闭关洞府", "description": "石壁上有前人修炼痕迹。", "connected_to": ["outer_sect"]}
+  ],
+  "items": [
+    {"id": "qi_pill", "name": "聚气丹", "base_price": 8, "sellable": true}
+  ],
+  "shops": [
+    {"id": "market_stall", "location_id": "spirit_market", "inventory": {"qi_pill": {"price": 8, "stock": 5}}}
+  ],
+  "jobs": [
+    {"id": "herb_gather", "name": "采摘灵草", "location_id": "outer_sect", "vitality_cost": 20, "reward_field": "spirit_stone", "reward_amount": 6}
+  ],
+  "npcs": [
+    {"id": "elder_lin", "name": "林长老", "role": "外门执事，熟悉修炼风险", "location_id": "outer_sect", "init_affinity": 10}
+  ],
+  "dynamic_actions": [
+    {
+      "action_id": "meditate", "name": "打坐吐纳", "location_id": "cave_abode",
+      "conditions": [{"field": "vitality", "op": ">=", "value": 15}],
+      "success_probability": 0.9,
+      "on_success": [{"field": "cultivation", "op": "delta", "value": 25}, {"field": "vitality", "op": "delta", "value": -15}],
+      "on_failure": [{"field": "vitality", "op": "delta", "value": -15}],
+      "is_milestone": false
+    },
+    {
+      "action_id": "break_through_foundation", "name": "突破筑基期", "location_id": "cave_abode",
+      "conditions": [
+        {"field": "realm", "op": "==", "value": "炼气期"},
+        {"field": "cultivation", "op": ">=", "value": 100},
+        {"field": "spirit_stone", "op": ">=", "value": 10},
+        {"field": "vitality", "op": ">=", "value": 30}
+      ],
+      "success_probability": 0.65,
+      "on_success": [
+        {"field": "realm", "op": "set", "value": "筑基期"},
+        {"field": "stage", "op": "set", "value": "筑基修士"},
+        {"field": "spirit_stone", "op": "delta", "value": -10},
+        {"field": "lifespan", "op": "delta", "value": 100}
+      ],
+      "on_failure": [
+        {"field": "spirit_stone", "op": "delta", "value": -10},
+        {"field": "cultivation", "op": "delta", "value": -20},
+        {"field": "vitality", "op": "delta", "value": -30}
+      ],
+      "is_milestone": true
+    }
+  ],
+  "world_events": [
+    {"event_id": "cave_discovery", "name": "发现前人洞府", "trigger": "on_enter_location", "location_id": "cave_abode", "conditions": [], "probability": 1, "once": true, "effects": [], "is_milestone": true, "ask_user": true}
+  ],
+  "tick_effects": [
+    {"field": "lifespan", "op": "delta", "value": -1}
+  ],
+  "ending_rules": [
+    {"ending_id": "lifespan_end", "name": "寿元耗尽", "kind": "failure", "conditions": [{"field": "lifespan", "op": "<=", "value": 0}]},
+    {"ending_id": "foundation_success", "name": "大道初成", "kind": "success", "conditions": [{"field": "realm", "op": "==", "value": "筑基期"}]}
+  ],
+  "chapter_step_budget": 20
+}
