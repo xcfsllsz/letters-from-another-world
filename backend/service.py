@@ -17,6 +17,9 @@ STAGE_DIRECTION = re.compile(r'（[^（）]{0,40}）|\([^()]{0,40}\)|\*{1,2}[^*\
 CHAT_STYLE = (
     '你是这个世界里的角色，正和用户隔着世界通信。像微信聊天那样口语、带具体细节，'
     '只用中文，不夹英文单词。不用括号或星号写动作、神态、舞台说明，不用列表和书面语。'
+    '先直接回应 user_message 这句话的意思：对方在问你，第一句就给出态度或答案；对方在说一件事，先接住那件事。'
+    '只谈对方提到的事和你在世界里真实经历的事；channel_news 是收信台转来的外部消息，不是你经历过的，也不是你说过的话。'
+    '不要主动把话题拉回 recent_letters 里的旧事，除非对方先提起。'
     '不要重复 recent_letters 里出现过的句子，也不要和 avoid_openings 用同样的开头。'
     '不要编造没有发生的行动或数值变化，不要提到规则、模型或提示词。只返回 JSON：{"letter": "..."}。'
 )
@@ -106,7 +109,8 @@ class WorldService:
                 session = read_session(db, sid)
                 config, state = read_world(db, session)
                 recent = [row['content'] for row in db.execute(
-                    "SELECT content FROM chat_messages WHERE session_id=? AND sender='character' ORDER BY id DESC LIMIT 2",
+                    """SELECT content FROM chat_messages WHERE session_id=? AND sender='character'
+                       AND message_kind != 'zhihu_context' ORDER BY id DESC LIMIT 2""",
                     (sid,),
                 )]
             asks = not any(ends_with_question(letter) for letter in recent)
@@ -229,16 +233,29 @@ class WorldService:
             session = read_session(db, sid)
             config, state = read_world(db, session)
             history = [dict(row) for row in db.execute(
-                '''SELECT sender, content, created_at FROM chat_messages WHERE session_id=?
+                '''SELECT sender, content, message_kind, created_at FROM chat_messages WHERE session_id=?
                    ORDER BY id DESC LIMIT 8''', (sid,),
             )][::-1]
+            news = db.execute(
+                """SELECT content FROM chat_messages WHERE session_id=? AND message_kind='zhihu_context'
+                   ORDER BY id DESC LIMIT 1""", (sid,),
+            ).fetchone()
         engine = WorldEngine(config)
         place = engine.locations[state.location_id].name
-        letters = [row['content'] for row in history if row['sender'] == 'character']
+        # 收信台转来的外部消息不是角色的发言：不进 recent_letters，也不参与「最近问过什么」的判断。
+        letters = [
+            row['content'] for row in history
+            if row['sender'] == 'character' and row['message_kind'] != 'zhihu_context'
+        ]
+        anchor = letters[-1] if letters else None
+        answer_first = bool(anchor and ends_with_question(anchor))
         asked_recently = any(ends_with_question(letter) for letter in letters[-2:])
         # 大约三分之一的时候主动反问；绝不连着两封都问，其余用陈述句收尾。
         asks = not asked_recently and secrets.randbelow(100) < 35
         length_hint = LENGTH_HINTS[secrets.randbelow(len(LENGTH_HINTS))]
+        # 对方在等他答上一封信、或者只回了几个字时，不要被逼成一句敷衍。
+        if answer_first or len(content.strip()) <= 8:
+            length_hint = 'normal'
         silence = silence_minutes(history)
         model = getattr(self.agent, 'model', None)
         if model is not None and model.configured:
@@ -248,11 +265,14 @@ class WorldService:
                 {'character': config.character_init.model_dump(exclude={'initial_inventory'}),
                  'location': place, 'attributes': state.attributes, 'inventory': state.inventory,
                  'chapter': session['chapter_index'], 'stage': state.attributes.get('stage'),
+                 'replying_to': anchor[:400] if anchor else None,
+                 'answer_first': answer_first,
                  'recent_letters': letters[-3:],
                  'avoid_openings': [letter[:4] for letter in letters[-3:]],
+                 'channel_news': news['content'][:400] if news else None,
                  'silence_minutes': silence,
                  'user_message': content, 'recorded_as_real_life': remembered},
-                max_tokens=320, timeout=20, temperature=1.05,
+                max_tokens=320, timeout=20, temperature=0.85,
             )
             letter = self.humanize((reply or {}).get('letter'))
             if length_hint == 'short':
@@ -276,7 +296,8 @@ class WorldService:
     def avoid_repeat(self, sid, letter, place, asked_recently):
         with self.database.connection() as db:
             recent = [row['content'] for row in db.execute(
-                "SELECT content FROM chat_messages WHERE session_id=? AND sender='character' ORDER BY id DESC LIMIT 3",
+                """SELECT content FROM chat_messages WHERE session_id=? AND sender='character'
+                   AND message_kind != 'zhihu_context' ORDER BY id DESC LIMIT 3""",
                 (sid,),
             )]
         if letter.strip() in {text.strip() for text in recent}:

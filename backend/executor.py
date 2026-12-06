@@ -7,6 +7,30 @@ from .db import add_message, encode, pending_decision, read_session, read_world,
 from .engine import WorldEngine
 
 
+def bigrams(text):
+    """中文没有空格，用相邻两字当关键词：便宜、无依赖，20 步一章的规模够用。"""
+    compact = ''.join(char for char in str(text) if char.isalnum())
+    return {compact[index:index + 2] for index in range(len(compact) - 1)}
+
+
+def rank_memories(rows, focus, limit=5):
+    """按相关度、重要度、新近度给记忆打分，替代「只取最新 8 条」。
+
+    参考 Generative Agents 的 recency/importance/relevance 加权检索：旧但重要、
+    或与眼前这句话相关的记忆，不会被最新几条挤掉。rows 需按 id 倒序传入。
+    """
+    focal = bigrams(' '.join(focus)) if focus else set()
+    total = max(1, len(rows))
+    scored = []
+    for index, row in enumerate(rows):
+        overlap = len(focal & bigrams(row['summary'])) / len(focal) if focal else 0.0
+        recency = 1.0 - index / total
+        importance = min(3, max(1, int(row['importance'] or 1))) / 3
+        scored.append((3 * overlap + importance + 0.5 * recency, index, row['summary']))
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    return [summary for _, _, summary in scored[:limit]]
+
+
 @dataclass
 class Claim:
     session_id: str
@@ -83,13 +107,14 @@ class SessionExecutor:
                      AND created_at < ?
                    ORDER BY id DESC LIMIT 8''', (session_id, advice_cutoff),
             ).fetchall()
-            memories = db.execute(
-                '''SELECT summary FROM memories WHERE session_id = ? ORDER BY id DESC LIMIT 8''', (session_id,),
-            ).fetchall()
+            memories = rank_memories(db.execute(
+                '''SELECT summary, importance FROM memories WHERE session_id = ? ORDER BY id DESC LIMIT 200''',
+                (session_id,),
+            ).fetchall(), [message['content'] for message in messages])
             force_fallback = session['recovery_count'] > 0 or bool(pending and pending['retry_count'] >= 2)
             return Claim(session_id, execution_id, session['state_version'], config, state,
                          dict(pending) if pending else None, [dict(row) for row in reversed(messages)],
-                         [row['summary'] for row in reversed(memories)], force_fallback, wait_until, trigger)
+                         memories, force_fallback, wait_until, trigger)
 
     def advance_wait(self, db, session, pending, state, now, hours):
         session_id = session['session_id']
