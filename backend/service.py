@@ -20,6 +20,7 @@ CHAT_STYLE = (
     '先直接回应 user_message 这句话的意思：对方在问你，第一句就给出态度或答案；对方在说一件事，先接住那件事。'
     '只谈对方提到的事和你在世界里真实经历的事；channel_news 是收信台转来的外部消息，不是你经历过的，也不是你说过的话。'
     '不要主动把话题拉回 recent_letters 里的旧事，除非对方先提起。'
+    '不要声称对方说过他没写过的话，也不要附和对方没表达过的观点；看不懂就直说没看明白。'
     '不要重复 recent_letters 里出现过的句子，也不要和 avoid_openings 用同样的开头。'
     '不要编造没有发生的行动或数值变化，不要提到规则、模型或提示词。只返回 JSON：{"letter": "..."}。'
 )
@@ -41,6 +42,22 @@ CHAPTER_STYLE = (
     '不要用「本次行动」这类播报口吻；只用中文，不夹英文单词，不用括号或星号写动作旁白。'
     '只返回 JSON：{"letter": "..."}。'
 )
+# 对方只丢来几个字时，模型很容易顺着「你说的那个」编出一个自己没听过的说法。
+TERSE_CHARS = 4
+TERSE_HINT = (
+    '对方只写了几个字，可能是在答你上一句，也可能没说完：能对上就直接接，'
+    '对不上就请他补一句；不要附和，不要猜他指的是什么。'
+)
+CLARIFY_LETTER = '你这条我没看明白，是想说什么？'
+AGREEMENT_ECHO = re.compile(
+    r'(你说的(那个|也对|是|有道理|没错)|你说得对|你说得没错|确实如此|我记下了|我明白你的意思|也有这种可能)'
+)
+
+
+def is_terse(text):
+    """只有几个字、说不清一件事：当成可能没说完的半句。"""
+    compact = re.sub(r'[^\w\u4e00-\u9fff]', '', text or '')
+    return len(compact) <= TERSE_CHARS
 
 
 def share_instruction(asks):
@@ -290,6 +307,7 @@ class WorldService:
         ]
         anchor = letters[-1] if letters else None
         answer_first = bool(anchor and ends_with_question(anchor))
+        terse = is_terse(content)
         asked_recently = any(ends_with_question(letter) for letter in letters[-2:])
         # 大约三分之一的时候主动反问；绝不连着两封都问，其余用陈述句收尾。
         asks = not asked_recently and secrets.randbelow(100) < 35
@@ -302,12 +320,13 @@ class WorldService:
         if model is not None and model.configured:
             reply = await model.json_request(
                 f'chat:{sid}:{session["chapter_index"]}',
-                chat_instruction(length_hint, asks),
+                chat_instruction(length_hint, asks) + (TERSE_HINT if terse else ''),
                 {'character': config.character_init.model_dump(exclude={'initial_inventory'}),
                  'location': place, 'attributes': state.attributes, 'inventory': state.inventory,
                  'chapter': session['chapter_index'], 'stage': state.attributes.get('stage'),
                  'replying_to': anchor[:400] if anchor else None,
                  'answer_first': answer_first,
+                 'terse': terse,
                  'recent_letters': letters[-3:],
                  'avoid_openings': [letter[:4] for letter in letters[-3:]],
                  'channel_news': news['content'][:400] if news else None,
@@ -320,6 +339,9 @@ class WorldService:
                 letter = first_sentence(letter)
             if letter and asked_recently and ends_with_question(letter):
                 letter = strip_trailing_question(letter)
+            # 对方只写了几个字时，绝不允许回一句「你说的那个也对」这种没来由的附和。
+            if terse and AGREEMENT_ECHO.search(letter):
+                letter = CLARIFY_LETTER
             if len(letter) >= 2:
                 return self.avoid_repeat(sid, letter, place, asked_recently)
         return self.rule_letter(sid, place, asked_recently)

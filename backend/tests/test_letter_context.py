@@ -131,3 +131,47 @@ def test_chapter_opening_strips_model_question(tmp_path):
         assert model.calls and model.calls[0]['chapter'] == 2
         letter = client.get(base + '/snapshot', headers=headers).json()['messages'][-1]['content']
         assert letter == '新一章了。外面雨停了。'
+
+
+class EchoModel:
+    """模拟顺着「你说的那个」附和的模型。"""
+
+    configured = True
+
+    def __init__(self, letter):
+        self.letter = letter
+        self.calls = []
+
+    async def json_request(self, scope, instruction, payload, **kwargs):
+        self.calls.append({'instruction': instruction, 'payload': payload})
+        return {'letter': self.letter}
+
+
+def test_terse_message_is_not_echoed_back_as_agreement(tmp_path):
+    with TestClient(create_app(tmp_path / 'world.db', schedule=False, integrations=False)) as client:
+        headers = token(client)
+        base = preset(client, headers)
+        model = EchoModel('你说的那个也可能，我心里记下了，回头再翻目录册对照一遍。')
+        client.app.state.world_service.agent.model = model
+        client.post(base + '/chat', headers=headers,
+                    json={'content': '又可能', 'client_message_id': 'terse-001'})
+        call = model.calls[0]
+        assert call['payload']['terse'] is True
+        assert '几个字' in call['instruction']
+        letter = client.get(base + '/snapshot', headers=headers).json()['messages'][-1]['content']
+        assert letter == '你这条我没看明白，是想说什么？'
+        assert '你说的那个' not in letter
+
+
+def test_normal_message_keeps_the_model_reply(tmp_path):
+    with TestClient(create_app(tmp_path / 'world.db', schedule=False, integrations=False)) as client:
+        headers = token(client)
+        base = preset(client, headers)
+        model = EchoModel('我在这边翻旧书，看到一页画着相似的花纹。')
+        client.app.state.world_service.agent.model = model
+        client.post(base + '/chat', headers=headers,
+                    json={'content': '我在驿站看到一本书，封皮上有奇怪的花纹，你见过吗？',
+                          'client_message_id': 'normal-001'})
+        assert model.calls[0]['payload']['terse'] is False
+        letter = client.get(base + '/snapshot', headers=headers).json()['messages'][-1]['content']
+        assert '花纹' in letter
