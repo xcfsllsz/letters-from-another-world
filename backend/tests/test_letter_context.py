@@ -87,3 +87,47 @@ def test_claim_retrieves_relevant_memory_not_just_latest(tmp_path):
     claim = SessionExecutor(database).claim(sid, 'DEMO_SKIP')
     assert claim.memories[0] == '林长老说筑基前要把修为堆到一百'
     assert all('最近的琐事' in summary or '林长老' in summary for summary in claim.memories)
+
+
+class AskingModel:
+    """开场信里故意带一个问句，验证后处理会把它裁掉。"""
+
+    configured = True
+
+    def __init__(self):
+        self.calls = []
+
+    async def json_request(self, scope, instruction, payload, **kwargs):
+        self.calls.append(payload)
+        return {'letter': '新一章了。外面雨停了。你那边呢？'}
+
+
+def test_chapter_opening_does_not_ask_about_previous_chapter(tmp_path):
+    with TestClient(create_app(tmp_path / 'world.db', schedule=False, integrations=False)) as client:
+        headers = token(client)
+        base = preset(client, headers)
+        sid = base.split('/')[-1]
+        with client.app.state.world_service.database.connection(write=True) as db:
+            db.execute("UPDATE sessions SET lifecycle='CHAPTER_ENDED' WHERE session_id=?", (sid,))
+        assert client.post(base + '/chapter/continue', headers=headers).json() == {
+            'chapter_index': 2, 'continued': True,
+        }
+        letter = client.get(base + '/snapshot', headers=headers).json()['messages'][-1]
+        assert letter['sender'] == 'character'
+        assert '上次说到哪里' not in letter['content']
+        assert not letter['content'].rstrip().endswith(('？', '?'))
+
+
+def test_chapter_opening_strips_model_question(tmp_path):
+    with TestClient(create_app(tmp_path / 'world.db', schedule=False, integrations=False)) as client:
+        headers = token(client)
+        base = preset(client, headers)
+        sid = base.split('/')[-1]
+        model = AskingModel()
+        client.app.state.world_service.agent.model = model
+        with client.app.state.world_service.database.connection(write=True) as db:
+            db.execute("UPDATE sessions SET lifecycle='CHAPTER_ENDED' WHERE session_id=?", (sid,))
+        client.post(base + '/chapter/continue', headers=headers)
+        assert model.calls and model.calls[0]['chapter'] == 2
+        letter = client.get(base + '/snapshot', headers=headers).json()['messages'][-1]['content']
+        assert letter == '新一章了。外面雨停了。'

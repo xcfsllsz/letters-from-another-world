@@ -385,8 +385,8 @@ def create_app(database_path=None, *, database_url=None, database_schema=None, s
         return {'time_scale_seconds': body.seconds}
 
     @app.post('/api/session/{session_id}/chapter/continue')
-    def next_chapter(session_id: str, guest: Annotated[str, Depends(access)]):
-        chapter = executor.next_chapter(session_id)
+    async def next_chapter(session_id: str, guest: Annotated[str, Depends(access)]):
+        chapter = await service.begin_chapter(session_id)
         return {'chapter_index': chapter, 'continued': chapter is not None}
 
     @app.get('/api/session/{session_id}/archive')

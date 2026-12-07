@@ -35,6 +35,12 @@ SHARE_STYLE = (
     '不要用「刚才的经历」「本次行动」这类播报口吻，不要罗列数值和规则；'
     '只用中文，不夹英文单词，不用括号或星号写动作旁白。只返回 JSON：{"letter": "..."}。'
 )
+CHAPTER_STYLE = (
+    '你是这个世界里的角色，新的一章刚开始。用一两句陈述自己此刻在哪里、打算做什么，'
+    '像随手记下的一句日子；不要提问，不要总结上一章，不要罗列数值和规则，'
+    '不要用「本次行动」这类播报口吻；只用中文，不夹英文单词，不用括号或星号写动作旁白。'
+    '只返回 JSON：{"letter": "..."}。'
+)
 
 
 def share_instruction(asks):
@@ -59,6 +65,14 @@ def strip_trailing_question(text):
     if len(parts) <= 1:
         return ''
     return ''.join(parts[:-1]).strip()
+
+
+def drop_trailing_question(text):
+    """整封去掉结尾的问句，前面的陈述照留；只剩问句时返回空串。"""
+    sentences = [part for part in re.split(r'(?<=[。！？!?])', text) if part.strip()]
+    while sentences and ends_with_question(sentences[-1].rstrip()):
+        sentences.pop()
+    return ''.join(sentences).strip()
 
 
 def first_sentence(text):
@@ -226,6 +240,33 @@ class WorldService:
     def append_letter(self, sid, content):
         with self.database.connection(write=True) as db:
             add_message(db, sid, 'character', content)
+
+    async def begin_chapter(self, sid):
+        """开启下一章。开场只说自己的近况，不再问「上次说到哪里来着」。"""
+        chapter = self.executor.next_chapter(sid)
+        if chapter is None:
+            return None
+        with self.database.connection() as db:
+            session = read_session(db, sid)
+            config, state = read_world(db, session)
+        engine = WorldEngine(config)
+        place = engine.locations[state.location_id].name
+        letter = f'第{chapter}章开始了。我还在{place}。'
+        model = getattr(self.agent, 'model', None)
+        if model is not None and model.configured:
+            reply = await model.json_request(
+                f'chapter:{sid}:{chapter}', CHAPTER_STYLE,
+                {'character': config.character_init.model_dump(exclude={'initial_inventory'}),
+                 'location': place, 'attributes': state.attributes, 'inventory': state.inventory,
+                 'chapter': chapter, 'stage': state.attributes.get('stage')},
+                max_tokens=220, timeout=20, temperature=0.9,
+            )
+            written = self.humanize((reply or {}).get('letter'))
+            written = drop_trailing_question(written)
+            if len(written) >= 4:
+                letter = written
+        self.append_letter(sid, letter)
+        return chapter
 
     async def compose_letter(self, sid, content, remembered):
         """普通来信的回信。模型可用时由模型写，不可用或超时则用不重复的规则回信。"""

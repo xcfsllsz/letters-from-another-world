@@ -343,6 +343,7 @@ class SessionExecutor:
             return len(expired)
 
     def next_chapter(self, sid):
+        """只切换章节状态。开场白由 WorldService.begin_chapter 决定，不再写固定问句。"""
         now = self.clock()
         with self.database.connection(write=True) as db:
             changed = db.execute(
@@ -351,6 +352,4 @@ class SessionExecutor:
                    WHERE session_id=? AND lifecycle='CHAPTER_ENDED' AND active_execution_id IS NULL RETURNING chapter_index""",
                 (stamp(now), stamp(now), sid),
             ).fetchone()
-            if changed:
-                add_message(db, sid, 'character', '新的一章开始了。上次说到哪里来着？')
             return changed[0] if changed else None
