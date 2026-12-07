@@ -87,15 +87,17 @@ cd /opt/letters.prev-<时间戳> && docker compose up -d --build backend
 
 | 文件 | 变化 |
 | --- | --- |
-| `backend/service.py` | 频道消息（`zhihu_context`）不再进入 `recent_letters` / `avoid_openings` / 问句判断；回信 prompt 新增 `replying_to`、`answer_first`、`channel_news`；短回复不再被压成一句；`temperature` 1.05 → 0.85；固定文案增加「先直接回应」 |
+| `backend/service.py` | 频道消息（`zhihu_context`）不再进入 `recent_letters` / `avoid_openings` / 问句判断；回信 prompt 新增 `replying_to`、`answer_first`、`channel_news`；短回复不再被压成一句；`temperature` 1.05 → 0.85；固定文案增加「先直接回应」；对方只写几个字时禁止无来由附和（`is_terse` / `AGREEMENT_ECHO`） |
 | `backend/executor.py` | 记忆从「最新 8 条」改为相关度 / 重要度 / 新近度加权检索（`rank_memories`，纯标准库，无新依赖）；`next_chapter` 只切换章节状态，不再写固定问句 |
 | `backend/main.py` | `/chapter/continue` 改走 `WorldService.begin_chapter` |
-| `backend/tests/test_letter_context.py` | 5 项新测试：频道消息不混入角色语气、短回复必须正常长度、记忆优先取相关且重要的、章节开场不再问「上次说到哪里」、模型写的开场问句会被裁掉 |
+| `backend/tests/test_letter_context.py` | 7 项新测试：频道消息不混入角色语气、短回复必须正常长度、记忆优先取相关且重要的、章节开场不再问「上次说到哪里」、模型写的开场问句会被裁掉、短消息不被附和、正常消息不被误伤 |
 | `frontend/public/kanshan/official-still.jpg` | 补上官方刘看山素材，头像不再显示占位框 |
 
 章节开场现在是：模型可用时由模型写一句「此刻在哪、打算做什么」，并强制去掉结尾问句；模型不可用时退化为「第 N 章开始了。我还在<地点>。」——**任何情况下都不会再问「上次说到哪里来着」**。
 
-`python -m pytest -q backend/tests` 现在为 **24 passed, 3 skipped**（3 项跳过的是需要 PostgreSQL 的用例）。
+对方只写几个字（如「又可能」）时：模型会先判断这是不是在回答上一句，对不上就请对方补一句；即使模型写出了「你说的那个也可能」这类附和，也会被后处理整封替换成「你这条我没看明白，是想说什么？」。
+
+`python -m pytest -q backend/tests` 现在为 **26 passed, 3 skipped**（3 项跳过的是需要 PostgreSQL 的用例）。
 
 ## 9. 还没做、因此仍可能出现的
 
